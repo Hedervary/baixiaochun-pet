@@ -7,6 +7,8 @@
 
 ## 下载后怎么跑
 
+macOS 版源码和构建说明见 [`macos/README.md`](macos/README.md)。macOS 13 及更新版本可在本机编译使用，键盘联动需要在系统设置中开启“输入监控”。
+
 1. `.NET 8` 不用装，`app\` 里是自包含运行时；只需要系统有 WebView2 Runtime（Win10/11 一般自带）。
 2. 双击 `启动桌宠.bat`（等价于以 `app` 为工作目录启动 `app\白小纯桌宠1.0版.exe`）。
 

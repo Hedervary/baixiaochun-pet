@@ -12,3 +12,7 @@ tools/gh-helper.ps1
 tools/_repo.json
 tools/_resp.json
 tools/_del.txt
+
+# macOS 本地构建产物
+macos/dist/
+.DS_Store

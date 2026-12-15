@@ -1,0 +1,243 @@
+diff --git a/web/src/desk.js b/web/src/desk.js
+index 7a9d5e6..eb2054f 100644
+--- a/web/src/desk.js
++++ b/web/src/desk.js
+@@ -83,7 +83,7 @@ const ROWS = [
+   [["Tab", "⇥", 1.35], ..."QWERTYUIOP".split("").map((c) => [`Key${c}`, c]), ["BracketLeft", "["], ["BracketRight", "]"], ["Backslash", "\\", 1.45]],
+   [["CapsLock", "⇪", 1.7], ..."ASDFGHJKL".split("").map((c) => [`Key${c}`, c]), ["Semicolon", ";"], ["Quote", "'"], ["Enter", "↵", 2.1]],
+   [["ShiftLeft", "⇧", 2.15], ..."ZXCVBNM".split("").map((c) => [`Key${c}`, c]), ["Comma", ","], ["Period", "."], ["Slash", "/"], ["ShiftRight", "⇧", 2.65]],
+-  [["ControlLeft", "ctrl", 1.35], ["AltLeft", "alt", 1.2], ["MetaLeft", "win", 1.35], ["Space", "", 5.5], ["MetaRight", "fn", 1.3], ["AltRight", "alt", 1.2], ["ControlRight", "ctrl", 1], ["ArrowLeft", "←", 1], ["ArrowUp", "↑", 1], ["ArrowRight", "→", 1]],
++  [["ControlLeft", "ctrl", 1.35], ["AltLeft", "alt", 1.2], ["MetaLeft", "⌘", 1.35], ["Space", "", 5.5], ["MetaRight", "⌘", 1.3], ["AltRight", "alt", 1.2], ["ControlRight", "ctrl", 1], ["ArrowLeft", "←", 1], ["ArrowUp", "↑", 1], ["ArrowRight", "→", 1]],
+ ];
+ 
+ const SPECIAL = new Set(["Escape", "Enter", "Space"]);
+@@ -500,4 +500,4 @@ export class Desk {
+ 
+ function clamp(value, min, max) {
+   return Math.min(max, Math.max(min, value));
+-}
+\ No newline at end of file
++}
+diff --git a/web/src/main.js b/web/src/main.js
+index 2b16bf6..306ff42 100644
+--- a/web/src/main.js
++++ b/web/src/main.js
+@@ -26,7 +26,6 @@ const input = new InputState();
+ 
+ let audio = null;
+ let idleTimer = null;
+-let blinkTimer = null;
+ 
+ const pick = (list) => (Array.isArray(list) && list.length ? list[Math.floor(Math.random() * list.length)] : "");
+ 
+@@ -88,12 +87,11 @@ function hoverVoice(over) {
+   document.body.style.cursor = over ? "grab" : "default";
+   if (!over || state.fishing) return;
+ 
+-  const played = state.voiceLoop?.playNextOnce();
+-  if (played) {
+-    state.renderer.setExpression("happy", 1100);
+-    state.renderer.bump(0.6);
+-    if (Math.random() < 0.3) showSticker("smug", 2400, true);
+-  }
++  markActivity();
++  state.renderer.setExpression("happy", 1100);
++  state.renderer.bump(0.6);
++  state.voiceLoop?.playNextOnce();
++  if (Math.random() < 0.3) showSticker("smug", 2400, true);
+ }
+ 
+ // ---------------- 摸鱼模式（右键菜单手动切换） ----------------
+@@ -145,7 +143,6 @@ async function applySkin(skinId, outfitId) {
+       state.outfitId = target.id;
+     }
+     setupVoiceLoop(skin);
+-    scheduleBlink();
+     scheduleIdle();
+     scheduleEgg();
+ 
+@@ -227,17 +224,6 @@ function scheduleEgg() {
+   }, delay);
+ }
+ 
+-function scheduleBlink() {
+-  clearTimeout(blinkTimer);
+-  const delay = 2600 + Math.random() * 4200;
+-  blinkTimer = setTimeout(() => {
+-    if (state.renderer && state.renderer.expression === "idle") {
+-      state.renderer.setExpression("blink", 160);
+-    }
+-    scheduleBlink();
+-  }, delay);
+-}
+-
+ function scheduleIdle() {
+   clearTimeout(idleTimer);
+   const delay = 45000 + Math.random() * 45000;
+@@ -250,6 +236,11 @@ function scheduleIdle() {
+   }, delay);
+ }
+ 
++function markActivity() {
++  scheduleIdle();
++  scheduleEgg();
++}
++
+ // ---------------- 键鼠联动 ----------------
+ 
+ function wireInput() {
+@@ -259,6 +250,7 @@ function wireInput() {
+ 
+   input.onKeyStrike = (code, at) => {
+     if (!state.renderer) return;
++    markActivity();
+     // 每个键帽都在键盘上方弹一个气泡，快速连打时会自动排布
+     state.renderer.desk.pushKeyBubble(code);
+     state.renderer.bump(0.18);
+@@ -275,11 +267,12 @@ function wireInput() {
+       lastPartyAt = now;
+       burstCount = 0;
+       // 「开黑」是明确的强事件，不受随机冷却限制
+-      if (showSticker("party", 3000)) state.renderer.setExpression("happy", 1200);
+-      else react(["cool", "silly"], 1400);
++      showSticker("party", 3000);
++      state.renderer.setExpression("cool", 1800);
+     }
+   };
+   input.onMouseStrike = () => {
++    markActivity();
+     state.renderer?.bump(0.5);
+   };
+   input.onWheel = () => {
+@@ -294,6 +287,7 @@ function wireInput() {
+ function wireInteraction() {
+   attachInteraction(canvas, state.renderer, {
+     onClick: (event) => {
++      markActivity();
+       // 点在键盘上 → 当成敲这个键（和原版一样可以手点键盘）
+       const logical = state.renderer.logical;
+       const rect = canvas.getBoundingClientRect();
+@@ -315,10 +309,12 @@ function wireInteraction() {
+       else showSticker("", 2400);
+     },
+     onDragStart: () => {
++      markActivity();
+       state.renderer.setExpression("shy", 0);
+       say("drag", 2000);
+     },
+     onPetStart: () => {
++      markActivity();
+       state.renderer.setPetting(true);
+       say("pet", 1800);
+       showSticker("smug", 2800, true);
+@@ -364,9 +360,8 @@ onHostMessage((msg) => {
+     case "cursor": {
+       // 宿主全局轮询来的真实光标位置（窗口内归一化坐标）→ 像素命中判断悬停
+       state.hasHostCursor = true;
+-      const rect = canvas.getBoundingClientRect();
+       const hit =
+-        !!msg.on && !!state.renderer?.hitTest(msg.nx * rect.width, msg.ny * rect.height);
++        !!msg.on && !!state.renderer?.hitTest(msg.nx * window.innerWidth, msg.ny * window.innerHeight);
+       hoverVoice(hit);
+       break;
+     }
+@@ -377,6 +372,9 @@ onHostMessage((msg) => {
+       input.enabled = !!msg.on;
+       bubble.show(msg.on ? "键鼠联动已开启" : "键鼠联动已关闭", 1400);
+       break;
++    case "keyboardPermission":
++      bubble.show("键盘联动需要在系统设置中开启输入监控", 6000);
++      break;
+     case "voiceLoop":
+       setVoiceLoop(!!msg.on);
+       bubble.show(msg.on ? "悬停语音已开启" : "悬停语音已关闭", 1400);
+diff --git a/web/src/pet.js b/web/src/pet.js
+index f3f569e..cc97f90 100644
+--- a/web/src/pet.js
++++ b/web/src/pet.js
+@@ -203,7 +203,7 @@ export class PetRenderer {
+   currentFrame(typing) {
+     const outfit = this.outfit;
+     if (!outfit) return null;
+-    if (typing && outfit.frames.type) return outfit.frames.type;
++    if (typing && this.expression === "idle" && outfit.frames.type) return outfit.frames.type;
+     // 待机自动眨眼：不打断其它表情
+     if (this.blinking && outfit.frames.blink && this.expression === "idle" && !this.petting) {
+       return outfit.frames.blink;
+@@ -242,7 +242,8 @@ export class PetRenderer {
+ 
+     // ---- 姿态合成 ----
+     const typing = input ? input.typing : 0;
+-    const typingFrame = typing > 0.12;
++    // 按时间保留敲击表情，避免高刷新率屏幕上按帧衰减后一闪而过。
++    const typingFrame = !!input?.lastKeyAt && now - input.lastKeyAt < 700;
+ 
+     const breath = Math.sin((now - this._start) / 620) * 2;
+     this.bounce *= 0.86;
+@@ -479,4 +480,4 @@ export class PetRenderer {
+       return true;
+     }
+   }
+-}
+\ No newline at end of file
++}
+diff --git a/web/styles.css b/web/styles.css
+index 44f5ed8..4b5ca35 100644
+--- a/web/styles.css
++++ b/web/styles.css
+@@ -26,8 +26,12 @@ html, body {
+ }
+ 
+ #pet {
+-  width: 100%;
+-  height: 100%;
++  position: absolute;
++  left: 50%;
++  bottom: 0;
++  transform: translateX(-50%);
++  width: 280px;
++  height: 220px;
+   display: block;
+   image-rendering: -webkit-optimize-contrast;
+   /* 拖拽由前端接管，禁止浏览器原生图片拖拽 */
+@@ -37,18 +41,18 @@ html, body {
+ .bubble {
+   position: absolute;
+   left: 50%;
+-  top: 4%;
++  top: 1%;
+   transform: translate(-50%, -6px);
+   max-width: 82%;
+-  padding: 8px 12px;
+-  border-radius: 14px;
++  padding: 6px 9px;
++  border-radius: 11px;
+   background: var(--bubble-bg);
+   border: 1px solid var(--bubble-border);
+   color: var(--bubble-text);
+-  font-size: 13px;
++  font-size: 10px;
+   line-height: 1.5;
+   text-align: center;
+-  box-shadow: 0 6px 18px rgba(60, 40, 20, 0.14);
++  box-shadow: 0 4px 14px rgba(60, 40, 20, 0.14);
+   opacity: 0;
+   transition: opacity 0.18s ease, transform 0.18s ease;
+   pointer-events: none;
+@@ -65,11 +69,11 @@ html, body {
+   position: absolute;
+   left: 50%;
+   bottom: -6px;
+-  width: 10px;
+-  height: 10px;
+-  margin-left: -5px;
++  width: 8px;
++  height: 8px;
++  margin-left: -4px;
+   background: var(--bubble-bg);
+   border-right: 1px solid var(--bubble-border);
+   border-bottom: 1px solid var(--bubble-border);
+   transform: rotate(45deg);
+-}
+\ No newline at end of file
++}
